@@ -166,3 +166,5 @@ The EVA Boogu adapter is explicitly approved by the user for all four Boogu mode
 - [**Haoming02 / sd-webui-forge-classic (neo branch)**](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo) - the Forge Neo tree this extension targets
 - [**ComfyUI**](https://github.com/comfyanonymous/ComfyUI) - reference for upstream sampler/scheduler coverage
 - The Forge / AUTOMATIC1111 community - for the extension ecosystem this plugs into
+
+**Forge Neo 2.34**  Update this extension and restart Forge to restore its UI presets. Earlier Forge versions still use the original preset setup. If the dependency check reports missing PEFT on Windows, run `venv\Scripts\python.exe -m pip install peft==0.18.0` from the Forge folder.

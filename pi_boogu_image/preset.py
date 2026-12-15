@@ -6,13 +6,56 @@ from .lib import assets
 
 NAME = "boogu"
 
+
+def _preset_template(presets):
+    """Keep the extension's option defaults on both Forge preset APIs."""
+    if not hasattr(presets, "register_arch"):
+        template = {}
+        presets.register(template)
+        return template
+
+    from modules import shared
+    values = {"forge_checkpoint_sd": "", "forge_additional_modules_sd": [],
+              "forge_unet_storage_dtype_sd": "Automatic"}
+    for mode in ("t2i", "t2i_hr", "i2i"):
+        for field, value in dict(sampler="Euler", scheduler="Simple", step=20,
+                                 cfg=7.0, width=1024, height=1024, batch_size=1).items():
+            values[f"sd_{mode}_{field}"] = value
+    return {key: shared.OptionInfo(value, key, section=(None, ""))
+            for key, value in values.items()}
+
+
+def _register_native(presets, opts, name):
+    """Register a Neo 2.34 preset without changing the built-in architecture enum."""
+    from modules import script_callbacks
+
+    def register_at_ui():
+        if name in presets.PresetArch.choices():
+            return
+
+        def sampling(mode):
+            return {field: opts.data[f"{name}_{mode}_{field}"]
+                    for field in ("sampler", "scheduler", "step", "cfg", "width", "height", "batch_size")}
+
+        presets.register_arch(name, dict(name=name, arch=name, t2i=sampling("t2i"),
+                                         hr=sampling("t2i_hr"), i2i=sampling("i2i")))
+        models = opts.data.setdefault("forge_preset_models", {}).setdefault(name, {})
+        for field, prefix in (("checkpoint", "forge_checkpoint"), ("modules", "forge_additional_modules"),
+                              ("dtype", "forge_unet_storage_dtype")):
+            value = opts.data.get(f"{prefix}_{name}")
+            if value:
+                models.setdefault(field, value)
+
+    script_callbacks.on_ui_settings(register_at_ui, name="preset-" + name)
+
+
 def install():
     try:
         from modules import shared
         from modules_forge import presets
         arch = presets.PresetArch
         original = arch.choices
-        if not getattr(original, "_boogu_invisible", False):
+        if not hasattr(presets, "register_arch") and not getattr(original, "_boogu_invisible", False):
             @wraps(original)
             def choices(*args, **kwargs):
                 result = list(original(*args, **kwargs))
@@ -21,8 +64,7 @@ def install():
                 return result
             choices._boogu_invisible = True
             arch.choices = staticmethod(choices)
-        template = {}
-        presets.register(template)
+        template = _preset_template(presets)
         for key, info in template.items():
             if key.startswith("sd_"):
                 target = NAME + key[2:]
@@ -67,6 +109,8 @@ def install():
         # The official loader resolves validated shared components itself.
         # Never carry an unrelated preset's Flux2 VAE or text encoder into Boogu.
         shared.opts.data.setdefault("forge_additional_modules_boogu", [])
+        if hasattr(presets, "register_arch"):
+            _register_native(presets, shared.opts, NAME)
         print("[Invisible-Boogu] UI Preset 'boogu' registered")
         return True
     except Exception as error:
