@@ -153,5 +153,14 @@ def fingerprint(path):
 def processor_complete(folder):
     import json
     files = json.loads((EXT / "sources.json").read_text(encoding="utf-8"))["processor_files"]
+    # The bundled Qwen3-VL processor uses the Transformers saved layout.
+    # Keep the upstream download manifest mandatory for external folders.
+    if Path(folder).resolve() == (Path(__file__).parent / "configs/processor").resolve():
+        bundled = ("config.json", "chat_template.json", "merges.txt",
+                   "preprocessor_config.json", "tokenizer.json",
+                   "tokenizer_config.json", "vocab.json")
+        if all((folder / name).is_file() and (folder / name).stat().st_size > 0
+               for name in bundled):
+            return True
     return all((folder / Path(name).name).is_file() and
                (folder / Path(name).name).stat().st_size > 0 for name in files)
